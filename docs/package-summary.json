@@ -1,0 +1,17 @@
+{
+  "date": "2026-12-03",
+  "sourceFilesUnchanged": 96,
+  "visualTargets": 7,
+  "typecheck": "passed",
+  "lint": "passed",
+  "unitTests": {
+    "files": 19,
+    "passed": 444,
+    "failed": 0
+  },
+  "productionBuild": "not verified: Turbopack internal process/port EPERM in this environment",
+  "liveExternalSearch": "not run for packaging task",
+  "containsPrivateDatabase": false,
+  "containsCookiesOrEnvLocal": false,
+  "newFrontendAlreadyImplemented": false
+}

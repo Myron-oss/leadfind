@@ -1,0 +1,36 @@
+# Системное
+.DS_Store
+
+# Зависимости и сборки
+node_modules/
+.next/
+out/
+build/
+coverage/
+*.tsbuildinfo
+next-env.d.ts
+
+# Секреты и локальные настройки — никогда не в Git
+.env
+.env.*
+!.env.example
+*.pem
+*.session
+*.session-journal
+.claude/settings.local.json
+
+# Данные пользователя: база лидов, резервные копии, профиль браузера
+app/data/
+*.db
+*.db-shm
+*.db-wal
+browser-profile/
+
+# Python (telegram-bridge)
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Архив передачи проекта (дублирует исходники)
+_handoff/

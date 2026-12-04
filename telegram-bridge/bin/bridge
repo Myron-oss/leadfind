@@ -1,0 +1,26 @@
+#!/bin/sh
+# LEADFIND Telegram bridge — установка, вход, запуск, остановка.
+#   bin/bridge install            создать .venv и поставить зафиксированные зависимости
+#   bin/bridge login              интерактивный вход в Telegram (мост должен быть остановлен)
+#   bin/bridge start              запустить мост (в этом терминале; Ctrl+C — остановка)
+#   bin/bridge stop               остановить мост, запущенный в другом терминале
+#   bin/bridge status             состояние подключения
+#   bin/bridge logout [--purge]   отключить аккаунт и отозвать сессию
+#   bin/bridge test               тесты моста
+set -eu
+DIR="$(cd "$(dirname "$0")/.." && pwd)"
+PY="$DIR/.venv/bin/python"
+cmd="${1:-}"
+[ $# -gt 0 ] && shift
+case "$cmd" in
+  install)
+    python3 -m venv "$DIR/.venv"
+    "$PY" -m pip install --upgrade pip >/dev/null
+    "$PY" -m pip install -r "$DIR/requirements-dev.txt"
+    [ -f "$DIR/.env" ] || { cp "$DIR/.env.example" "$DIR/.env"; chmod 600 "$DIR/.env"; echo "Создан $DIR/.env — впишите TG_API_ID и TG_API_HASH."; }
+    ;;
+  start) cd "$DIR" && exec "$PY" -m leadfind_bridge serve ;;
+  login|stop|status|logout|token-path) cd "$DIR" && exec "$PY" -m leadfind_bridge "$cmd" "$@" ;;
+  test) cd "$DIR" && exec "$PY" -m pytest -q "$@" ;;
+  *) sed -n '2,10p' "$0"; exit 2 ;;
+esac

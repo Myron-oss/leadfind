@@ -1,0 +1,116 @@
+.button {
+  position: relative;
+  display: inline-flex;
+  max-width: 100%;
+  min-height: 48px;
+  border: 0;
+  border-radius: 100px;
+  background: #080808;
+  color: #e7e7eb;
+  cursor: pointer;
+  text-decoration: none;
+  box-shadow:
+    inset 0 0.3rem 0.9rem rgb(255 255 255 / 30%),
+    inset 0 -0.1rem 0.3rem rgb(0 0 0 / 70%),
+    inset 0 -0.4rem 0.9rem rgb(255 255 255 / 50%),
+    0 1rem 1.5rem rgb(0 0 0 / 30%);
+  transition: transform 180ms ease, box-shadow 200ms ease;
+}
+
+.wrap {
+  position: relative;
+  overflow: hidden;
+  border-radius: inherit;
+  padding: 16px 26px;
+  font-size: 15px;
+  font-weight: 500;
+}
+
+.label {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  overflow-wrap: anywhere;
+  transition: transform 200ms ease;
+}
+
+.icons {
+  position: relative;
+  display: inline-flex;
+  flex: 0 0 18px;
+  width: 18px;
+  height: 18px;
+}
+
+.sparkle,
+.sparkles {
+  position: absolute;
+  inset: 0;
+  transition: opacity 200ms ease;
+}
+
+.sparkles { opacity: 0; }
+
+.wrap::before,
+.wrap::after {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+  transition: transform 250ms ease, opacity 250ms ease;
+}
+
+.wrap::before {
+  inset: -100% -15% 25%;
+  border-radius: 50%;
+  background: rgb(255 255 255 / 12%);
+}
+
+.wrap::after {
+  inset: 12% 6% 40%;
+  border-radius: 22px 22px 0 0;
+  box-shadow: inset 0 10px 8px -10px rgb(255 255 255 / 80%);
+  background: linear-gradient(180deg, rgb(255 255 255 / 30%), transparent 65%);
+}
+
+.button:focus-visible {
+  outline: 2px solid #f4f4f5;
+  outline-offset: 5px;
+}
+
+.button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .button:not(:disabled):hover {
+    box-shadow:
+      inset 0 0.3rem 0.5rem rgb(255 255 255 / 40%),
+      inset 0 -0.1rem 0.3rem rgb(0 0 0 / 70%),
+      inset 0 -0.4rem 0.9rem rgb(255 255 255 / 70%),
+      0 1rem 1.5rem rgb(0 0 0 / 30%);
+  }
+  .button:not(:disabled):hover .wrap::before { transform: translateY(-5%); }
+  .button:not(:disabled):hover .wrap::after { opacity: 0.4; transform: translateY(5%); }
+  .button:not(:disabled):hover .label { transform: translateY(-2px); }
+  .button:not(:disabled):hover .sparkle { opacity: 0; }
+  .button:not(:disabled):hover .sparkles { opacity: 1; }
+}
+
+.button:not(:disabled):active { transform: translateY(2px); }
+
+@media (prefers-reduced-motion: reduce) {
+  .button,
+  .label,
+  .sparkle,
+  .sparkles,
+  .wrap::before,
+  .wrap::after { transition: none; }
+  .button:not(:disabled):active,
+  .button:not(:disabled):hover .label,
+  .button:not(:disabled):hover .wrap::before,
+  .button:not(:disabled):hover .wrap::after { transform: none; }
+}

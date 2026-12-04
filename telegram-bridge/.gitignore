@@ -1,0 +1,8 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+# Секреты и сессия никогда не попадают в Git
+.env
+*.session
+*.session-journal

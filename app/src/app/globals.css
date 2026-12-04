@@ -1,0 +1,850 @@
+@import "tailwindcss";
+
+/* ───────────────────────── LEADFIND · графитовая система ─────────────────────────
+   Почти чёрный фон, нейтральный графит, белый и холодный серый текст.
+   Мягкие скругления 20–28 px, тонкие границы, воздух. Без цветных акцентов:
+   «акцент» — это чистый светлый тон. Цвет остаётся только у ошибок. */
+
+@theme {
+  --color-bg: #0b0b0d;
+  --color-bg-deep: #070707;
+  --color-surface: #171719;
+  --color-surface-2: #1b1b1e;
+  --color-surface-3: #232327;
+  --color-surface-4: #2c2c31;
+  --color-line: #26262a;
+  --color-line-strong: #34343a;
+  --color-accent: #f4f4f5;
+  --color-accent-hover: #ffffff;
+  --color-accent-ink: #0b0b0d;
+  --color-text: #f4f4f5;
+  --color-muted: #a8a8b0;
+  --color-subtle: #8c8c94;
+  --color-danger: #f0a39a;
+  --color-ok: #b6d9bd;
+
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI Variable Text", "Segoe UI", system-ui, Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-display: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI Variable Display", "Segoe UI", system-ui, Roboto, "Helvetica Neue", Arial, sans-serif;
+
+  --radius-xs: 8px;
+  --radius-sm: 12px;
+  --radius-md: 16px;
+  --radius-card: 24px;
+
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+
+  --dock-space: 112px;
+}
+
+:root {
+  color-scheme: dark;
+}
+
+html {
+  background: var(--color-bg);
+  -webkit-tap-highlight-color: transparent;
+  -webkit-text-size-adjust: 100%;
+  scrollbar-color: var(--color-line-strong) transparent;
+}
+
+/* Резиновую прокрутку страницы гасим только для мыши; на касании — штатное поведение. */
+@media (pointer: fine) {
+  html {
+    overscroll-behavior: none;
+  }
+}
+
+.skip-link {
+  position: fixed;
+  left: 16px;
+  top: 12px;
+  z-index: 60;
+  padding: 10px 16px;
+  border-radius: 999px;
+  background: #f4f4f5;
+  color: #0b0b0d;
+  font-weight: 600;
+  transform: translateY(-160%);
+  transition: transform 160ms var(--ease-out);
+}
+.skip-link:focus-visible {
+  transform: translateY(0);
+}
+
+body {
+  background: var(--color-bg);
+  color: var(--color-text);
+  font-family: var(--font-sans);
+  font-size: 15px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  font-feature-settings: "ss01", "cv11";
+}
+
+::selection {
+  background: rgb(244 244 245 / 0.9);
+  color: var(--color-accent-ink);
+}
+
+:focus-visible {
+  outline: 2px solid rgb(244 244 245 / 0.85);
+  outline-offset: 2px;
+}
+
+button,
+a,
+[role="button"],
+[role="tab"],
+label,
+summary {
+  touch-action: manipulation;
+}
+button,
+[role="button"],
+[role="tab"],
+summary {
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+input,
+textarea,
+select {
+  font-size: 16px;
+}
+
+/* ── Типографика ── */
+
+.display {
+  font-family: var(--font-display);
+  font-weight: 700;
+  letter-spacing: -0.035em;
+  line-height: 1.02;
+  text-wrap: balance;
+}
+.h1 {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: clamp(30px, 4.2vw, 46px);
+  letter-spacing: -0.03em;
+  line-height: 1.05;
+}
+.h2 {
+  font-family: var(--font-display);
+  font-weight: 650;
+  font-size: 19px;
+  letter-spacing: -0.015em;
+  line-height: 1.2;
+}
+.eyebrow {
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--color-subtle);
+}
+.field-label {
+  display: block;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--color-muted);
+  margin-bottom: 6px;
+}
+.tnum {
+  font-variant-numeric: tabular-nums;
+}
+.link {
+  text-underline-offset: 3px;
+  transition: color 150ms ease, opacity 150ms ease;
+}
+@media (hover: hover) and (pointer: fine) {
+  .link:hover {
+    text-decoration: underline;
+  }
+}
+
+/* ── Поверхности ── */
+
+.panel {
+  background: rgb(23 23 25 / 0.92);
+  border: 1px solid var(--color-line);
+  border-radius: 22px;
+}
+.surface-soft {
+  background: linear-gradient(180deg, rgb(48 48 53 / 0.72), rgb(38 38 43 / 0.62));
+  border: 1px solid rgb(255 255 255 / 0.07);
+  border-radius: 28px;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.05);
+}
+.card-matte {
+  background: linear-gradient(180deg, rgb(22 22 25 / 0.94), rgb(15 15 17 / 0.94));
+  border: 1px solid rgb(255 255 255 / 0.08);
+  border-radius: 24px;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.04), 0 18px 40px -24px rgb(0 0 0 / 0.8);
+}
+.glass {
+  background: rgb(18 18 21 / 0.78);
+  border: 1px solid rgb(255 255 255 / 0.1);
+  border-radius: 28px;
+  -webkit-backdrop-filter: blur(22px) saturate(110%);
+  backdrop-filter: blur(22px) saturate(110%);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.06), 0 40px 90px -30px rgb(0 0 0 / 0.85);
+}
+.divider {
+  height: 1px;
+  background: rgb(255 255 255 / 0.08);
+}
+
+/* ── Кнопки ── */
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 44px;
+  padding: 0 18px;
+  border-radius: 999px;
+  font-size: 14.5px;
+  font-weight: 550;
+  white-space: nowrap;
+  border: 1px solid transparent;
+  cursor: pointer;
+  transition: transform 140ms var(--ease-out), background-color 160ms ease, border-color 160ms ease, color 160ms ease, opacity 160ms ease;
+}
+.btn:active:not(:disabled) {
+  transform: scale(0.97);
+}
+.btn:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+}
+.btn-sm {
+  height: 36px;
+  padding: 0 14px;
+  font-size: 13.5px;
+}
+.btn-icon {
+  width: 44px;
+  padding: 0;
+}
+.btn-sm.btn-icon {
+  width: 36px;
+}
+/* Главное действие — белая капсула. */
+.btn-primary {
+  background: #f4f4f5;
+  color: #0b0b0d;
+  box-shadow: inset 0 -2px 0 rgb(0 0 0 / 0.12), 0 10px 30px -12px rgb(255 255 255 / 0.25);
+}
+/* Вторичное — тёмная капсула с тонкой границей. */
+.btn-ghost {
+  background: rgb(255 255 255 / 0.04);
+  border-color: rgb(255 255 255 / 0.12);
+  color: var(--color-text);
+}
+.btn-danger {
+  background: rgb(240 163 154 / 0.06);
+  border-color: rgb(240 163 154 / 0.32);
+  color: #f6c4bd;
+}
+@media (hover: hover) and (pointer: fine) {
+  .btn-primary:hover:not(:disabled) {
+    background: #ffffff;
+  }
+  .btn-ghost:hover:not(:disabled) {
+    background: rgb(255 255 255 / 0.08);
+    border-color: rgb(255 255 255 / 0.2);
+  }
+  .btn-danger:hover:not(:disabled) {
+    background: rgb(240 163 154 / 0.12);
+  }
+}
+
+/* Компактная тёмная кнопка соцсети/ссылки. */
+.icon-tile {
+  display: inline-grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 14px;
+  background: linear-gradient(180deg, rgb(40 40 45), rgb(24 24 27));
+  border: 1px solid rgb(255 255 255 / 0.12);
+  color: #ececee;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.08);
+  transition: transform 140ms var(--ease-out), border-color 160ms ease, background-color 160ms ease;
+}
+.icon-tile:active {
+  transform: scale(0.95);
+}
+@media (hover: hover) and (pointer: fine) {
+  .icon-tile:hover {
+    border-color: rgb(255 255 255 / 0.26);
+  }
+}
+
+/* Тег состояния (сайт, QR-меню). */
+.tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 28px;
+  padding: 3px 12px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 500;
+  color: #e4e4e7;
+  background: rgb(255 255 255 / 0.06);
+  border: 1px solid rgb(255 255 255 / 0.13);
+  white-space: nowrap;
+}
+.tag-soft {
+  color: var(--color-muted);
+  background: transparent;
+}
+.tag-alert {
+  color: #f6c4bd;
+  border-color: rgb(240 163 154 / 0.35);
+  background: rgb(240 163 154 / 0.06);
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1px solid rgb(255 255 255 / 0.12);
+  background: rgb(255 255 255 / 0.03);
+  color: var(--color-muted);
+  font-size: 13.5px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: transform 140ms var(--ease-out), background-color 160ms ease, color 160ms ease, border-color 160ms ease;
+}
+.chip:active:not(:disabled) {
+  transform: scale(0.97);
+}
+.chip[aria-pressed="true"],
+.chip[aria-selected="true"],
+.chip[aria-checked="true"] {
+  background: rgb(244 244 245 / 0.14);
+  border-color: rgb(244 244 245 / 0.32);
+  color: var(--color-text);
+}
+.chip:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+@media (hover: hover) and (pointer: fine) {
+  .chip:hover:not(:disabled) {
+    color: var(--color-text);
+    border-color: rgb(255 255 255 / 0.22);
+  }
+}
+
+/* ── Поля ── */
+
+.input {
+  width: 100%;
+  height: 46px;
+  padding: 0 14px;
+  border-radius: 14px;
+  background: rgb(255 255 255 / 0.035);
+  border: 1px solid rgb(255 255 255 / 0.14);
+  color: var(--color-text);
+  font-size: 15px;
+  transition: border-color 160ms ease, background-color 160ms ease;
+}
+@media (pointer: coarse) {
+  .input {
+    font-size: 16px;
+  }
+}
+.input::placeholder {
+  color: var(--color-subtle);
+}
+.input:focus {
+  outline: none;
+  border-color: rgb(244 244 245 / 0.55);
+  background: rgb(255 255 255 / 0.06);
+}
+.input[aria-invalid="true"] {
+  border-color: rgb(240 163 154 / 0.6);
+}
+textarea.input {
+  height: auto;
+  min-height: 96px;
+  padding: 12px 14px;
+  resize: vertical;
+  line-height: 1.5;
+}
+select.input {
+  appearance: none;
+  padding-right: 40px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%23d4d4d8' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' viewBox='0 0 24 24'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 14px center;
+}
+select.input option {
+  background: #1b1b1e;
+  color: var(--color-text);
+}
+
+.switch {
+  position: relative;
+  width: 46px;
+  height: 28px;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.12);
+  border: 1px solid rgb(255 255 255 / 0.12);
+  cursor: pointer;
+  transition: background-color 180ms ease;
+}
+.switch::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  background: #d4d4d8;
+  transition: transform 200ms var(--ease-out), background-color 180ms ease;
+}
+.switch[aria-checked="true"] {
+  background: rgb(244 244 245 / 0.34);
+}
+.switch[aria-checked="true"]::after {
+  transform: translateX(18px);
+  background: #ffffff;
+}
+
+.range {
+  width: 100%;
+  appearance: none;
+  height: 4px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #e4e4e7 var(--fill, 50%), rgb(255 255 255 / 0.14) var(--fill, 50%));
+}
+.range::-webkit-slider-thumb {
+  appearance: none;
+  width: 20px;
+  height: 20px;
+  border-radius: 999px;
+  background: #fff;
+  border: 0;
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.5);
+}
+.range::-moz-range-thumb {
+  width: 20px;
+  height: 20px;
+  border-radius: 999px;
+  background: #fff;
+  border: 0;
+}
+
+/* ── Таблицы, бейджи, статистика (аналитика) ── */
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+.table th {
+  text-align: left;
+  font-weight: 500;
+  font-size: 12.5px;
+  color: var(--color-subtle);
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--color-line);
+  position: sticky;
+  top: 0;
+  background: #161618;
+  z-index: 1;
+}
+.table td {
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--color-line);
+  vertical-align: top;
+}
+.table tr:last-child td {
+  border-bottom: 0;
+}
+.row-hover {
+  cursor: pointer;
+  transition: background-color 140ms ease;
+}
+@media (hover: hover) and (pointer: fine) {
+  .row-hover:hover {
+    background: rgb(255 255 255 / 0.03);
+  }
+}
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 24px;
+  padding: 0 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 550;
+  white-space: nowrap;
+  border: 1px solid rgb(255 255 255 / 0.14);
+  color: #e4e4e7;
+  background: rgb(255 255 255 / 0.05);
+}
+.badge-selected {
+  background: rgb(244 244 245 / 0.14);
+  border-color: rgb(244 244 245 / 0.32);
+  color: #fff;
+}
+.badge-manual {
+  border-style: dashed;
+}
+.badge-excluded,
+.badge-skipped,
+.badge-neutral {
+  color: var(--color-muted);
+}
+.badge-error {
+  color: #f6c4bd;
+  border-color: rgb(240 163 154 / 0.35);
+}
+
+.dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  flex-shrink: 0;
+}
+
+.stat {
+  padding: 18px 20px;
+  border-radius: 22px;
+  background: rgb(23 23 25 / 0.92);
+  border: 1px solid var(--color-line);
+}
+.stat-value {
+  font-family: var(--font-display);
+  font-weight: 650;
+  letter-spacing: -0.03em;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.stat-label {
+  font-size: 13px;
+  color: var(--color-muted);
+}
+
+/* ── Движение ── */
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@keyframes pulse-dot {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.35;
+  }
+}
+@keyframes scan {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(100%);
+  }
+}
+
+.fade-in {
+  animation: fade-in 220ms var(--ease-out) both;
+}
+/* Только opacity: transform на обёртке страницы сделал бы её точкой отсчёта для position: fixed. */
+.page-enter {
+  animation: fade-in 260ms var(--ease-out) both;
+}
+.row-enter {
+  animation: rise-in 280ms var(--ease-out) both;
+}
+.pulse-dot {
+  animation: pulse-dot 1.6s ease-in-out infinite;
+}
+.scan {
+  position: relative;
+  height: 2px;
+  overflow: hidden;
+  background: rgb(255 255 255 / 0.06);
+}
+.scan::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  width: 40%;
+  background: linear-gradient(90deg, transparent, rgb(244 244 245 / 0.7), transparent);
+  animation: scan 1.6s linear infinite;
+}
+
+.safe-bottom {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+/* Плавная прокрутка содержимого модалок/панелей без цепочки к странице. */
+.scroll-contain {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .page-enter,
+  .row-enter {
+    animation: fade-in 160ms ease both;
+  }
+  .pulse-dot,
+  .scan::after {
+    animation: none;
+  }
+  .btn,
+  .chip,
+  .icon-tile {
+    transition-property: background-color, border-color, color, opacity;
+  }
+  .btn:active:not(:disabled),
+  .chip:active:not(:disabled),
+  .icon-tile:active {
+    transform: none;
+  }
+}
+
+/* Floating Paths: как в исходном примере — SVG на весь экран, viewBox 696×316 (meet).
+   Видимые части кривых складываются в отдельные дуги внизу справа. */
+.floating-paths {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+@media (max-width: 767px) {
+  .floating-paths {
+    inset: auto;
+    left: -70%;
+    top: 30%;
+    width: 240%;
+    height: 80%;
+  }
+}
+
+/* TopologyField: сфера справа за чатом; на узком экране меньше и тише. */
+.topology-canvas {
+  opacity: 0.82;
+}
+.topology-glow {
+  left: 70%;
+  top: 52%;
+  width: 1060px;
+  height: 1060px;
+  transform: translate(-50%, -50%);
+  background: radial-gradient(circle, rgb(255 255 255 / 0.07), rgb(255 255 255 / 0.02) 38%, transparent 62%);
+}
+@media (max-width: 767px) {
+  .topology-canvas {
+    opacity: 0.45;
+  }
+  .topology-glow {
+    left: 62%;
+    top: 62%;
+    width: 560px;
+    height: 560px;
+  }
+}
+
+/* ── Док ── */
+.dock {
+  position: fixed;
+  z-index: 40;
+  left: max(24px, env(safe-area-inset-left, 0px));
+  top: 50%;
+  transform: translateY(-50%);
+}
+.dock-list {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 14px;
+  padding: 14px;
+  border-radius: 32px;
+  background: linear-gradient(180deg, rgb(28 28 31 / 0.92), rgb(16 16 18 / 0.92));
+  border: 1px solid rgb(255 255 255 / 0.08);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.05), 0 24px 50px -24px rgb(0 0 0 / 0.9);
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
+}
+.dock-li {
+  list-style: none;
+}
+.dock-sep {
+  width: 60px;
+  height: 1px;
+  margin: 4px 0;
+  background: rgb(255 255 255 / 0.12);
+}
+.dock-item {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 60px;
+  height: 60px;
+  border-radius: 20px;
+  color: #dcdce0;
+  background: linear-gradient(180deg, rgb(38 38 42), rgb(24 24 27));
+  border: 1px solid rgb(255 255 255 / 0.07);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.06), 0 6px 14px -8px rgb(0 0 0 / 0.8);
+  transition:
+    transform 320ms var(--ease-drawer),
+    background-color 200ms ease,
+    border-color 200ms ease,
+    color 200ms ease,
+    box-shadow 240ms ease;
+}
+.dock-icon {
+  width: 26px;
+  height: 26px;
+}
+.dock-icon .dock-svg,
+.dock-icon.dock-svg {
+  width: 26px;
+  height: 26px;
+}
+.dock-item[data-active="true"] {
+  transform: translateX(12px) scale(1.08);
+  color: #ffffff;
+  background: linear-gradient(180deg, rgb(98 98 104), rgb(44 44 49) 55%, rgb(32 32 36));
+  border-color: rgb(255 255 255 / 0.34);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.35),
+    inset 0 -6px 14px rgb(0 0 0 / 0.35),
+    0 0 0 1px rgb(255 255 255 / 0.06),
+    0 12px 26px -10px rgb(0 0 0 / 0.9),
+    0 0 26px -6px rgb(220 220 228 / 0.28);
+}
+.dock-item:active {
+  transform: scale(0.95);
+}
+.dock-item[data-active="true"]:active {
+  transform: translateX(12px) scale(1.04);
+}
+.dock-tip {
+  position: absolute;
+  left: calc(100% + 14px);
+  top: 50%;
+  padding: 6px 11px;
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 550;
+  white-space: nowrap;
+  color: #f4f4f5;
+  background: rgb(30 30 34 / 0.96);
+  border: 1px solid rgb(255 255 255 / 0.1);
+  box-shadow: 0 10px 24px -12px rgb(0 0 0 / 0.9);
+  pointer-events: none;
+  opacity: 0;
+  transform: translate(-4px, -50%);
+  transition: opacity 140ms ease, transform 160ms var(--ease-out);
+}
+.dock-item:focus-visible .dock-tip {
+  opacity: 1;
+  transform: translate(0, -50%);
+}
+.dock-item:focus-visible {
+  outline-offset: 3px;
+}
+@media (hover: hover) and (pointer: fine) {
+  .dock-item:not([data-active="true"]):hover {
+    color: #ffffff;
+    border-color: rgb(255 255 255 / 0.18);
+    background: linear-gradient(180deg, rgb(48 48 53), rgb(28 28 31));
+  }
+  .dock-item:hover .dock-tip {
+    opacity: 1;
+    transform: translate(0, -50%);
+    transition-delay: 260ms;
+  }
+}
+
+/* Контент рядом с доком. */
+.app-main {
+  padding-left: calc(var(--dock-space) + 36px);
+  padding-right: 40px;
+}
+
+@media (max-width: 767px) {
+  :root {
+    --dock-space: 68px;
+  }
+  .dock {
+    left: max(8px, env(safe-area-inset-left, 0px));
+  }
+  .dock-list {
+    gap: 8px;
+    padding: 8px;
+    border-radius: 24px;
+  }
+  .dock-item {
+    width: 44px;
+    height: 44px;
+    border-radius: 15px;
+  }
+  .dock-icon,
+  .dock-icon .dock-svg,
+  .dock-icon.dock-svg {
+    width: 21px;
+    height: 21px;
+  }
+  .dock-sep {
+    width: 44px;
+  }
+  .dock-item[data-active="true"] {
+    transform: translateX(6px) scale(1.06);
+  }
+  .dock-item[data-active="true"]:active {
+    transform: translateX(6px) scale(1.02);
+  }
+  .app-main {
+    padding-left: calc(var(--dock-space) + 12px);
+    padding-right: 14px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dock-item,
+  .dock-tip {
+    transition-property: background-color, border-color, color, box-shadow, opacity;
+  }
+}
+
+/* Подсказки городов (datalist) без системной стрелки — поле остаётся текстовым. */
+.input[list]::-webkit-calendar-picker-indicator {
+  display: none !important;
+}

@@ -1,0 +1,47 @@
+{
+  "name": "leadfind",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "concurrently -k -n web,worker -c yellow,gray \"next dev -H 127.0.0.1 -p 3000\" \"node scripts/worker-supervisor.mjs --watch\"",
+    "dev:web": "next dev -H 127.0.0.1 -p 3000",
+    "worker": "node scripts/worker-supervisor.mjs",
+    "build": "next build",
+    "start": "concurrently -k -n web,worker -c yellow,gray \"next start -H 127.0.0.1 -p 3000\" \"node scripts/worker-supervisor.mjs\"",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint",
+    "db:backup": "node --import tsx scripts/db-backup.ts",
+    "db:reset-view": "node --import tsx scripts/visual-reset.ts",
+    "db:restore": "node --import tsx scripts/db-restore.ts"
+  },
+  "dependencies": {
+    "clsx": "^2.1.1",
+    "concurrently": "^10.0.7",
+    "lucide-react": "^1.83.0",
+    "motion": "^14.14.0",
+    "next": "16.4.6",
+    "playwright-core": "^1.65.1",
+    "react": "19.3.0",
+    "react-dom": "19.3.0",
+    "tailwind-merge": "^3.7.3",
+    "three": "^0.181.2",
+    "tsx": "^4.23.15",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@tailwindcss/turbopack": "4.3.3",
+    "@types/node": "^24.19.4",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "@types/three": "^0.181.0",
+    "eslint": "^9",
+    "eslint-config-next": "16.4.6",
+    "tailwindcss": "4.3.3",
+    "typescript": "^5",
+    "vitest": "^5.1.2"
+  },
+  "engines": {
+    "node": ">=22.13"
+  }
+}

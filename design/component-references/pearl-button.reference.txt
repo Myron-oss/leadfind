@@ -1,0 +1,169 @@
+You are given a task to integrate an existing React component in the codebase
+
+The codebase should support:
+- shadcn project structure  
+- Tailwind CSS
+- Typescript
+
+If it doesn't, provide instructions on how to setup project via shadcn CLI, install Tailwind or Typescript.
+
+Determine the default path for components and styles. 
+If default path for components is not /components/ui, provide instructions on why it's important to create this folder
+Copy-paste this component to /components/ui folder:
+```tsx
+pearl-button.tsx
+import React from "react";
+
+type PearlButtonProps = React.ButtonHTMLAttributes<HTMLButtonElement> & {
+  label?: string;
+};
+
+export const PearlButton: React.FC<PearlButtonProps> = ({
+  label = "Pearl Button",
+  className = "",
+  ...props
+}) => {
+  return (
+    <>
+      <style>{`
+        .pearl-button {
+          --white: #ffe7ff;
+          --bg: #080808;
+          --radius: 100px;
+          outline: none;
+          cursor: pointer;
+          border: 0;
+          position: relative;
+          border-radius: var(--radius);
+          background-color: var(--bg);
+          transition: all 0.2s ease;
+          box-shadow:
+            inset 0 0.3rem 0.9rem rgba(255, 255, 255, 0.3),
+            inset 0 -0.1rem 0.3rem rgba(0, 0, 0, 0.7),
+            inset 0 -0.4rem 0.9rem rgba(255, 255, 255, 0.5),
+            0 3rem 3rem rgba(0, 0, 0, 0.3),
+            0 1rem 1rem -0.6rem rgba(0, 0, 0, 0.8);
+        }
+        .pearl-button .wrap {
+          font-size: 25px;
+          font-weight: 500;
+          color: rgba(255, 255, 255, 0.7);
+          padding: 32px 45px;
+          border-radius: inherit;
+          position: relative;
+          overflow: hidden;
+        }
+        .pearl-button .wrap p span:nth-child(2) {
+          display: none;
+        }
+        .pearl-button:hover .wrap p span:nth-child(1) {
+          display: none;
+        }
+        .pearl-button:hover .wrap p span:nth-child(2) {
+          display: inline-block;
+        }
+        .pearl-button .wrap p {
+          display: flex;
+          align-items: center;
+          gap: 12px;
+          margin: 0;
+          transition: all 0.2s ease;
+          transform: translateY(2%);
+          -webkit-mask-image: linear-gradient(to bottom, white 40%, transparent);
+                  mask-image: linear-gradient(to bottom, white 40%, transparent);
+        }
+        .pearl-button .wrap::before,
+        .pearl-button .wrap::after {
+          content: "";
+          position: absolute;
+          transition: all 0.3s ease;
+        }
+        .pearl-button .wrap::before {
+          left: -15%;
+          right: -15%;
+          bottom: 25%;
+          top: -100%;
+          border-radius: 50%;
+          background-color: rgba(255, 255, 255, 0.12);
+        }
+        .pearl-button .wrap::after {
+          left: 6%;
+          right: 6%;
+          top: 12%;
+          bottom: 40%;
+          border-radius: 22px 22px 0 0;
+          box-shadow: inset 0 10px 8px -10px rgba(255, 255, 255, 0.8);
+          background: linear-gradient(
+            180deg,
+            rgba(255, 255, 255, 0.3) 0%,
+            rgba(0, 0, 0, 0) 50%,
+            rgba(0, 0, 0, 0) 100%
+          );
+        }
+        .pearl-button:hover {
+          box-shadow:
+            inset 0 0.3rem 0.5rem rgba(255, 255, 255, 0.4),
+            inset 0 -0.1rem 0.3rem rgba(0, 0, 0, 0.7),
+            inset 0 -0.4rem 0.9rem rgba(255, 255, 255, 0.7),
+            0 3rem 3rem rgba(0, 0, 0, 0.3),
+            0 1rem 1rem -0.6rem rgba(0, 0, 0, 0.8);
+        }
+        .pearl-button:hover .wrap::before {
+          transform: translateY(-5%);
+        }
+        .pearl-button:hover .wrap::after {
+          opacity: 0.4;
+          transform: translateY(5%);
+        }
+        .pearl-button:hover .wrap p {
+          transform: translateY(-4%);
+        }
+        .pearl-button:active {
+          transform: translateY(4px);
+          box-shadow:
+            inset 0 0.3rem 0.5rem rgba(255, 255, 255, 0.5),
+            inset 0 -0.1rem 0.3rem rgba(0, 0, 0, 0.8),
+            inset 0 -0.4rem 0.9rem rgba(255, 255, 255, 0.4),
+            0 3rem 3rem rgba(0, 0, 0, 0.3),
+            0 1rem 1rem -0.6rem rgba(0, 0, 0, 0.8);
+        }
+      `}</style>
+
+      <button className={`pearl-button ${className}`} {...props}>
+        <div className="wrap">
+          <p>
+            <span>✧</span>
+            <span>✦</span>
+            {label}
+          </p>
+        </div>
+      </button>
+    </>
+  );
+};
+
+demo.tsx
+import { PearlButton } from "@/components/ui/pearl-button";
+
+export default function DemoOne() {
+  return <PearlButton />;
+}
+
+```
+
+Implementation Guidelines
+ 1. Analyze the component structure and identify all required dependencies
+ 2. Review the component's argumens and state
+ 3. Identify any required context providers or hooks and install them
+ 4. Questions to Ask
+ - What data/props will be passed to this component?
+ - Are there any specific state management requirements?
+ - Are there any required assets (images, icons, etc.)?
+ - What is the expected responsive behavior?
+ - What is the best place to use this component in the app?
+
+Steps to integrate
+ 0. Copy paste all the code above in the correct directories
+ 1. Install external dependencies
+ 2. Fill image assets with Unsplash stock images you know exist
+ 3. Use lucide-react icons for svgs or logos if component requires them

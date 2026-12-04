@@ -1,0 +1,83 @@
+{
+  "version": 1,
+  "date": "2026-12-03",
+  "timezone": "Europe/Kiev",
+  "mode": "implementation handoff, not completed new UI",
+  "source": "parser-source",
+  "work_in": "app",
+  "assets": [
+    {
+      "id": "home",
+      "route": "/",
+      "path": "design/approved/home.png",
+      "background": "FloatingPaths",
+      "imageWidth": 1657,
+      "imageHeight": 949,
+      "note": "visual geometry only; do not copy demo records or claim AI connected"
+    },
+    {
+      "id": "parser",
+      "route": "/parser",
+      "path": "design/approved/parser.png",
+      "background": "DotPattern",
+      "imageWidth": 1487,
+      "imageHeight": 1058,
+      "note": "visual geometry only; do not copy demo records or claim AI connected"
+    },
+    {
+      "id": "business-modal",
+      "route": "/parser",
+      "path": "design/approved/parser-business-modal.png",
+      "background": "dark-translucent",
+      "imageWidth": 1487,
+      "imageHeight": 1058,
+      "note": "visual geometry only; do not copy demo records or claim AI connected"
+    },
+    {
+      "id": "clients",
+      "route": "/clients",
+      "path": "design/approved/clients.png",
+      "background": "DotPattern",
+      "imageWidth": 1487,
+      "imageHeight": 1058,
+      "note": "visual geometry only; do not copy demo records or claim AI connected"
+    },
+    {
+      "id": "client-conversation",
+      "route": "/clients",
+      "path": "design/approved/client-conversation.png",
+      "background": "dark-translucent",
+      "imageWidth": 1487,
+      "imageHeight": 1058,
+      "note": "visual geometry only; do not copy demo records or claim AI connected"
+    },
+    {
+      "id": "ai-onboarding",
+      "route": "/ai-manager",
+      "path": "design/approved/ai-onboarding.png",
+      "background": "TopologyField + HandoffBeam mono",
+      "imageWidth": 1487,
+      "imageHeight": 1058,
+      "note": "visual geometry only; do not copy demo records or claim AI connected"
+    },
+    {
+      "id": "ai-chat-future",
+      "route": "/ai-manager",
+      "path": "design/approved/ai-chat.png",
+      "background": "TopologyField + HandoffBeam mono",
+      "imageWidth": 1487,
+      "imageHeight": 1058,
+      "note": "visual geometry only; do not copy demo records or claim AI connected"
+    }
+  ],
+  "rules": {
+    "globalDock": "left vertical, active item extends right",
+    "topNavigation": false,
+    "fakeRuntimeData": false,
+    "aiIntegrationNow": false,
+    "telegramAccountIntegrationNow": false,
+    "dotPatternAnimated": false,
+    "settingsRoute": "/settings",
+    "analyticsRoute": "/analytics"
+  }
+}
