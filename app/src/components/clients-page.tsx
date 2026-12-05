@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
-import { ArrowUpRight, ChevronRight, Search, Send, Star, Users, X } from "lucide-react";
+import { ArrowUpRight, ChevronRight, Search, Send, Star, Trash2, Users, X } from "lucide-react";
 import { api, ApiError, fmtDate, fmtNum, type BusinessDetail, type ClientRow, type ClientStatus, type ClientsView } from "@/lib/client";
 import { LEAD_STATUS_LABEL, type LeadStatus } from "@/lib/types";
 import { allSocialLinks } from "@/lib/social-links";
@@ -52,6 +52,9 @@ export function ClientsPage() {
   const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [error, setError] = useState<{ message: string; action?: string } | null>(null);
   const [loadingMore, setLoadingMore] = useState(false);
+  const [deletingId, setDeletingId] = useState<number | null>(null);
+  const [revision, setRevision] = useState(0);
+  const deleting = useRef(false);
   const [openId, setOpenId] = useState<number | null>(null);
   const [tg, setTg] = useState<Map<number, TgRowState>>(new Map());
   const [phones, setPhones] = useState<Map<number, PhoneListItem>>(new Map());
@@ -96,7 +99,29 @@ export function ClientsPage() {
     setRows(null);
     void load(null);
     return () => controller.current?.abort();
-  }, [load]);
+  }, [load, revision]);
+
+  const deleteClient = async (row: ClientRow) => {
+    if (deleting.current) return;
+    deleting.current = true;
+    setDeletingId(row.id);
+    setError(null);
+    try {
+      // Сохраняет идентификаторы и базовую информацию в отметке исключения.
+      await api(`/api/businesses/${row.id}/exclude`, { method: "POST" });
+      ++reqId.current;
+      controller.current?.abort();
+      setRows(prev => prev?.filter(client => client.id !== row.id) ?? null);
+      setOpenId(current => current === row.id ? null : current);
+      // Эффект использует актуальный фильтр, даже если его сменили во время удаления.
+      setRevision(value => value + 1);
+    } catch (e) {
+      setError({ message: (e as ApiError).message, action: (e as ApiError).action });
+    } finally {
+      deleting.current = false;
+      setDeletingId(null);
+    }
+  };
 
   // Состояния привязанных диалогов Telegram. Мост может быть не запущен — тогда просто без меток.
   const idsKey = rows ? rows.slice(0, 100).map((r) => r.id).join(",") : "";
@@ -188,7 +213,7 @@ export function ClientsPage() {
         ) : rows ? (
           <ul className="card-matte overflow-hidden !rounded-[30px] p-2 sm:p-4" aria-label="Список клиентов">
             {rows.map((row, i) => (
-              <ClientRowItem key={row.id} row={row} tg={tg.get(row.id) ?? null} phone={phones.get(row.id) ?? null} index={i} onOpen={setOpenId} last={i === rows.length - 1} />
+              <ClientRowItem key={row.id} row={row} tg={tg.get(row.id) ?? null} phone={phones.get(row.id) ?? null} index={i} onOpen={setOpenId} onDelete={deleteClient} deleting={deletingId === row.id} deleteBusy={deletingId != null} last={i === rows.length - 1} />
             ))}
           </ul>
         ) : null}
@@ -213,7 +238,7 @@ export function ClientsPage() {
 
 type TgRowState = TelegramOverview["dialogs"][number];
 
-function ClientRowItem({ row, tg, phone, index, onOpen, last }: { row: ClientRow; tg: TgRowState | null; phone: PhoneListItem | null; index: number; onOpen: (id: number) => void; last: boolean }) {
+function ClientRowItem({ row, tg, phone, index, onOpen, onDelete, deleting, deleteBusy, last }: { row: ClientRow; tg: TgRowState | null; phone: PhoneListItem | null; index: number; onOpen: (id: number) => void; onDelete: (row: ClientRow) => Promise<void>; deleting: boolean; deleteBusy: boolean; last: boolean }) {
   const tgLabel = tg && (tg.aiEnabled || tg.state !== "idle") ? DIALOG_STATE_LABEL[tg.state] : tg ? "Диалог привязан" : null;
   const phoneLabel = phone ? (phone.status === "resolved" && phone.bindingStatus === "suggested" ? "Аккаунт найден · подтвердите" : PHONE_STATUS_LABEL[phone.status]) : null;
   const link = tg?.openUrl ?? phone?.openUrl ?? row.telegramUrl;
@@ -250,6 +275,9 @@ function ClientRowItem({ row, tg, phone, index, onOpen, last }: { row: ClientRow
           <Send size={20} aria-hidden className="-translate-x-px translate-y-px" />
         </a>
       ) : null}
+      <button type="button" className="btn btn-danger btn-sm min-h-11 shrink-0" disabled={deleteBusy} onClick={() => void onDelete(row)} aria-label={`Удалить клиента: ${row.name}`} title="Удалить клиента, сохранив запрет на повторный отбор">
+        <Trash2 size={16} aria-hidden /> {deleting ? "Удаление…" : "Удалить"}
+      </button>
       <button type="button" onClick={() => onOpen(row.id)} className="hidden size-11 shrink-0 place-items-center rounded-full text-[#d4d4d8] sm:grid" aria-label={`Подробнее: ${row.name}`} tabIndex={-1}>
         <ChevronRight size={24} aria-hidden />
       </button>

@@ -12,6 +12,7 @@ import { Empty, ErrorBox, Segmented } from "./ui";
 import { BusinessCard } from "./business-card";
 import { BusinessModal } from "./business-modal";
 import { SearchPanel, usePanelDocked } from "./search-panel";
+import { TgLeadsPage } from "./tg-leads-page";
 
 const ACTIVE = new Set(["queued", "running", "stopping", "waiting_user"]);
 type Filter = "all" | "selected" | "manual";
@@ -22,6 +23,18 @@ function positiveInt(raw: string | null) {
 }
 
 export function ParserPage() {
+  const params = useSearchParams();
+  const telegram = params.get("tab") === "telegram";
+  return <>
+    <nav aria-label="Вид поиска" className="mx-auto flex w-full max-w-[1180px] gap-2 overflow-x-auto pt-4">
+      <Link href="/parser?tab=local" className={cn("btn", !telegram ? "btn-primary" : "btn-ghost")} aria-current={!telegram ? "page" : undefined}>Локальные бизнесы</Link>
+      <Link href="/parser?tab=telegram" className={cn("btn", telegram ? "btn-primary" : "btn-ghost")} aria-current={telegram ? "page" : undefined}>Telegram-заявки</Link>
+    </nav>
+    {telegram ? <TgLeadsPage /> : <LocalParserPage />}
+  </>;
+}
+
+function LocalParserPage() {
   const { status, refresh } = useStatus();
   const router = useRouter();
   const params = useSearchParams();

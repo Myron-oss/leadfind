@@ -4,6 +4,7 @@ import path from "node:path";
 import { businessCity } from "./location";
 import { normAddress, normName, normPhone } from "./classify";
 import { isExcludedSearchLocation } from "./search-geography";
+import { retireSourcePercentages } from "./tg-leads/retire-percentages";
 
 // Один файл SQLite на сервер Next.js и worker-процесс. WAL позволяет
 // читать во время записи, busy_timeout сглаживает конкурентные записи.
@@ -118,6 +119,46 @@ CREATE INDEX IF NOT EXISTS history_run_seq ON run_history(run_id, seq);
 
 CREATE TABLE IF NOT EXISTS app_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 
+CREATE TABLE IF NOT EXISTS tg_sources (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, username TEXT NOT NULL UNIQUE,
+  title TEXT NOT NULL DEFAULT '', state TEXT NOT NULL DEFAULT 'candidate' CHECK(state IN ('candidate','enabled','paused','excluded')),
+  review TEXT NOT NULL DEFAULT 'needs_review' CHECK(review IN ('needs_review','orders','ads')),
+  found_query TEXT, found_url TEXT, engine TEXT, snippet TEXT NOT NULL DEFAULT '', score INTEGER NOT NULL DEFAULT 0,
+  chat_id TEXT, mode TEXT NOT NULL DEFAULT 'pending', reason TEXT, checked_at REAL NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS tg_leads (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, chat_id TEXT NOT NULL, message_id INTEGER NOT NULL,
+  source_username TEXT NOT NULL, text TEXT NOT NULL, published_at TEXT NOT NULL, edited_at TEXT, author_username TEXT,
+  author_user_id TEXT, author_name TEXT, review TEXT CHECK(review IN ('lead','spam')),
+  kind TEXT NOT NULL, classification TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'new' CHECK(status IN ('new','saved','in_work','hidden')), note TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL, updated_at TEXT NOT NULL, UNIQUE(chat_id,message_id)
+);
+CREATE INDEX IF NOT EXISTS tg_source_chat ON tg_sources(chat_id);
+CREATE INDEX IF NOT EXISTS tg_leads_feed ON tg_leads(status,published_at DESC);
+CREATE TABLE IF NOT EXISTS tg_excluded_users (
+  user_id TEXT PRIMARY KEY, name TEXT, username TEXT, created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS tg_lead_marks (
+  chat_id TEXT NOT NULL, message_id INTEGER NOT NULL, marked_at TEXT NOT NULL, PRIMARY KEY(chat_id,message_id)
+);
+CREATE TABLE IF NOT EXISTS tg_discovery_runs (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, status TEXT NOT NULL, found INTEGER NOT NULL DEFAULT 0,
+  query TEXT, error TEXT, created_at TEXT NOT NULL, finished_at TEXT
+);
+CREATE TABLE IF NOT EXISTS tg_search_log (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, day TEXT NOT NULL, query TEXT NOT NULL, engine TEXT NOT NULL, created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS tg_search_day ON tg_search_log(day);
+-- Компактные наблюдения для автоотбора: хеш и категория, без исходного текста.
+CREATE TABLE IF NOT EXISTS tg_source_samples (
+  account_id INTEGER NOT NULL, chat_id TEXT NOT NULL, message_id INTEGER NOT NULL,
+  source_username TEXT NOT NULL, text_hash TEXT NOT NULL, kind TEXT NOT NULL, published_at TEXT NOT NULL, edited_at TEXT,
+  PRIMARY KEY(account_id,chat_id,message_id)
+);
+CREATE INDEX IF NOT EXISTS tg_source_sample_window ON tg_source_samples(account_id,source_username,published_at);
+
 CREATE TABLE IF NOT EXISTS manual_decisions (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   business_id INTEGER NOT NULL REFERENCES businesses(id),
@@ -224,6 +265,31 @@ function migrate(db: DatabaseSync) {
     db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${def}`);
     return true;
   };
+  ensure("tg_leads", "author_user_id", "TEXT");
+  ensure("tg_leads", "author_name", "TEXT");
+  ensure("tg_leads", "review", "TEXT CHECK(review IN ('lead','spam'))");
+  ensure("tg_source_samples", "edited_at", "TEXT");
+  for (const [column, definition] of Object.entries({
+    participants_count: "INTEGER",
+    history_ready: "INTEGER NOT NULL DEFAULT 0",
+    history_synced_at: "REAL NOT NULL DEFAULT 0",
+    selection_state: "TEXT NOT NULL DEFAULT 'pending'",
+    selection_reason: "TEXT",
+    selection_manual: "INTEGER NOT NULL DEFAULT 0",
+    selection_account_id: "INTEGER",
+    observed_seconds: "REAL NOT NULL DEFAULT 0",
+    observation_tick_at: "REAL NOT NULL DEFAULT 0",
+    evaluated_at: "REAL NOT NULL DEFAULT 0",
+    quality_metrics: "TEXT",
+    sample_cursor: "INTEGER NOT NULL DEFAULT 0",
+    sample_ready: "INTEGER NOT NULL DEFAULT 0",
+    sample_stream_id: "TEXT",
+    backfill_cursor: "INTEGER",
+  })) ensure("tg_sources", column, definition);
+  db.exec(`UPDATE tg_sources SET selection_manual=1,selection_state='manual',
+    selection_reason=CASE state WHEN 'excluded' THEN 'Исключён вручную' ELSE 'Приостановлен вручную' END
+    WHERE state IN ('paused','excluded') AND selection_state='pending' AND selection_reason IS NULL`);
+  retireSourcePercentages(db);
   ensure("runs", "waiting_since", "TEXT");
   ensure("runs", "resume_requested_at", "TEXT");
   ensure("runs", "action_kind", "TEXT");
@@ -292,6 +358,11 @@ function migrate(db: DatabaseSync) {
     CREATE INDEX IF NOT EXISTS items_latest ON run_items(business_id, id DESC) WHERE outcome <> 'skipped';
     CREATE INDEX IF NOT EXISTS excluded_pending ON excluded_businesses(mode, excluded_at DESC, id DESC) WHERE dismissed_at IS NULL;
     CREATE INDEX IF NOT EXISTS events_biz ON lead_events(business_id, id);
+    CREATE INDEX IF NOT EXISTS tg_samples_expiry ON tg_source_samples(published_at);
+    CREATE INDEX IF NOT EXISTS tg_leads_status_kind_id ON tg_leads(status,kind,id DESC);
+    CREATE INDEX IF NOT EXISTS tg_leads_source_new ON tg_leads(source_username) WHERE status='new';
+    CREATE INDEX IF NOT EXISTS tg_leads_author_new ON tg_leads(author_user_id) WHERE status='new' AND author_user_id IS NOT NULL;
+    CREATE INDEX IF NOT EXISTS tg_discovery_expiry ON tg_discovery_runs(finished_at);
   `);
 }
 

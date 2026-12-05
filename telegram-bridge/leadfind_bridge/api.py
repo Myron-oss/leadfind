@@ -48,6 +48,12 @@ class Strict(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
 
+class MonitorConfig(Strict):
+    enabled: bool = False
+    windowHours: int = Field(default=72, ge=1, le=720)
+    sources: List[str] = Field(default_factory=list, max_length=500)
+
+
 class BindBody(Strict):
     businessId: int = Field(gt=0)
     peerId: int = Field(gt=0)
@@ -274,6 +280,34 @@ def create_app(service: BridgeService, token: str, *, manage_lifecycle: bool = T
             "lastEventSeq": service.store.last_event_seq(),
             "serverTime": iso(utcnow()),
         }
+
+    @app.put("/v1/monitor/config")
+    async def monitor_config(body: MonitorConfig) -> Dict[str, Any]:
+        if service.store.account_id is None:
+            raise ApiError(503, "telegram_not_connected", "Telegram-аккаунт не подключён")
+        try:
+            service.monitor.configure(body.enabled, body.windowHours, body.sources)
+        except ValueError:
+            raise ApiError(400, "invalid_request", "Некорректные источники монитора") from None
+        return service.monitor.status()
+
+    @app.get("/v1/monitor/status")
+    async def monitor_status() -> Dict[str, Any]:
+        return {**service.monitor.status(), "connection": service.snapshot()}
+
+    @app.get("/v1/monitor/messages")
+    async def monitor_messages(after: int = Query(0, ge=0), limit: int = Query(100, ge=1, le=500), source: Optional[str] = Query(None, pattern=r"^[a-zA-Z][a-zA-Z0-9_]{3,31}$")) -> Dict[str, Any]:
+        return service.monitor.messages(after, limit, source.lower() if source else None)
+
+    @app.post("/v1/monitor/sources/{username}/check", status_code=202)
+    async def monitor_check(username: str) -> Dict[str, Any]:
+        if service.store.account_id is None:
+            raise ApiError(503, "telegram_not_connected", "Telegram-аккаунт не подключён")
+        try:
+            service.monitor.request_check(username)
+        except ValueError:
+            raise ApiError(400, "invalid_request", "Некорректный username") from None
+        return service.monitor.status()
 
     @app.get("/v1/telegram/dialogs")
     async def telegram_dialogs(q: str = Query("", max_length=64), limit: int = Query(20, ge=1, le=50)) -> Dict[str, Any]:

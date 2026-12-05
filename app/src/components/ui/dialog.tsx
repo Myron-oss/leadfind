@@ -104,6 +104,7 @@ export function Dialog({
   children,
   className,
   initialFocus,
+  scroll = "outside",
 }: {
   open: boolean;
   onRequestClose: () => void;
@@ -112,6 +113,8 @@ export function Dialog({
   children: ReactNode;
   className?: string;
   initialFocus?: RefObject<HTMLElement | null>;
+  /** Внутренняя прокрутка: панель ограничена экраном, скролл задаётся её содержимому. */
+  scroll?: "outside" | "inside";
 }) {
   const panelRef = useRef<HTMLDivElement>(null);
   const reduce = useReducedMotion();
@@ -121,7 +124,7 @@ export function Dialog({
   return createPortal(
     <AnimatePresence>
       {open ? (
-        <div className="fixed inset-0 z-50 flex justify-center overflow-y-auto overscroll-contain px-3 py-[max(16px,env(safe-area-inset-top))] sm:px-6 sm:py-8" key="dialog">
+        <div className={cn("fixed inset-0 z-50 flex justify-center overscroll-contain px-3 py-[max(16px,env(safe-area-inset-top))] sm:px-6 sm:py-8", scroll === "inside" ? "overflow-hidden" : "overflow-y-auto")} key="dialog">
           <motion.div
             className="fixed inset-0 bg-black/55 [backdrop-filter:blur(6px)] [-webkit-backdrop-filter:blur(6px)]"
             initial={{ opacity: 0 }}
@@ -138,7 +141,7 @@ export function Dialog({
             aria-label={labelledBy ? undefined : label}
             aria-labelledby={labelledBy}
             tabIndex={-1}
-            className={cn("glass relative my-auto h-fit w-full max-w-[1040px] outline-none", className)}
+            className={cn("glass relative my-auto h-fit w-full max-w-[1040px] outline-none", scroll === "inside" && "flex max-h-full min-h-0 flex-col overflow-hidden", className)}
             initial={reduce ? { opacity: 0 } : { opacity: 0, transform: "translateY(10px) scale(0.975)" }}
             animate={reduce ? { opacity: 1 } : { opacity: 1, transform: "translateY(0px) scale(1)" }}
             exit={reduce ? { opacity: 0, transition: { duration: 0.12 } } : { opacity: 0, transform: "translateY(6px) scale(0.985)", transition: { duration: 0.16, ease: EASE_OUT } }}

@@ -18,7 +18,7 @@ from typing import Any, Dict, Iterator, List, Optional
 
 from .models import AccountInfo, PeerRef, TgMessage, iso, text_hash, utcnow
 
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 4
 MAX_TEXT = 4096
 
 SCHEMA = """
@@ -113,6 +113,46 @@ CREATE INDEX IF NOT EXISTS generations_by_dialog ON generations(dialog_id, id DE
 # Миграции схемы. Каждая выполняется один раз в своей транзакции; версия в meta.
 # Существующие таблицы v1 не меняются — новые данные лежат в отдельных таблицах.
 MIGRATIONS: Dict[int, str] = {
+    5: """
+CREATE INDEX mon_source_feed ON mon_messages(account_id, username, seq);
+CREATE INDEX mon_message_expiry ON mon_messages(account_id, published_at);
+CREATE INDEX mon_member_chat ON mon_sources(account_id, chat_id) WHERE enabled=1 AND mode='member';
+-- UNIQUE(account_id, seq) уже создаёт тот же индекс для общего потока.
+DROP INDEX IF EXISTS mon_feed;
+""",
+    4: """
+ALTER TABLE mon_sources ADD COLUMN participants_count INTEGER;
+ALTER TABLE mon_sources ADD COLUMN history_ready INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE mon_sources ADD COLUMN history_synced_at REAL NOT NULL DEFAULT 0;
+ALTER TABLE mon_sources ADD COLUMN priority INTEGER NOT NULL DEFAULT 0;
+UPDATE mon_sources SET checked_at=0;
+""",
+    3: """
+CREATE TABLE mon_config(
+  account_id INTEGER PRIMARY KEY, enabled INTEGER NOT NULL DEFAULT 0,
+  stream_id TEXT NOT NULL DEFAULT (lower(hex(randomblob(16)))),
+  window_hours INTEGER NOT NULL DEFAULT 72, seq INTEGER NOT NULL DEFAULT 0,
+  resolve_day TEXT NOT NULL DEFAULT '', resolve_count INTEGER NOT NULL DEFAULT 0,
+  last_resolve REAL NOT NULL DEFAULT 0, last_history REAL NOT NULL DEFAULT 0,
+  retry_at REAL NOT NULL DEFAULT 0
+);
+CREATE TABLE mon_sources(
+  account_id INTEGER NOT NULL, username TEXT NOT NULL, enabled INTEGER NOT NULL DEFAULT 0,
+  chat_id INTEGER, access_hash INTEGER, title TEXT NOT NULL DEFAULT '',
+  mode TEXT NOT NULL DEFAULT 'pending', reason TEXT, checked_at REAL NOT NULL DEFAULT 0,
+  check_pending INTEGER NOT NULL DEFAULT 0,
+  next_poll REAL NOT NULL DEFAULT 0, sync_id INTEGER NOT NULL DEFAULT 0,
+  page_offset INTEGER NOT NULL DEFAULT 0, page_max INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY(account_id, username)
+);
+CREATE TABLE mon_messages(
+  account_id INTEGER NOT NULL, chat_id INTEGER NOT NULL, message_id INTEGER NOT NULL,
+  seq INTEGER NOT NULL, username TEXT NOT NULL, text TEXT NOT NULL,
+  published_at TEXT NOT NULL, edited_at TEXT, author_username TEXT, author_id TEXT, author_name TEXT,
+  PRIMARY KEY(account_id, chat_id, message_id), UNIQUE(account_id, seq)
+);
+CREATE INDEX mon_feed ON mon_messages(account_id, seq);
+""",
     # v2: проверка телефонов лидов через contacts.resolvePhone, привязки лид → аккаунт Telegram,
     # история привязок, первые черновики. Всё изолировано по подключённому аккаунту владельца.
     2: """
@@ -623,5 +663,5 @@ class Store:
         with self.tx() as db:
             db.execute("DELETE FROM dialogs")
             db.execute("DELETE FROM draft_ops")
-            for table in ("phone_checks", "lead_phones", "lead_bindings", "lead_binding_history", "first_drafts"):
+            for table in ("phone_checks", "lead_phones", "lead_bindings", "lead_binding_history", "first_drafts", "mon_messages", "mon_sources", "mon_config"):
                 db.execute(f"DELETE FROM {table}")

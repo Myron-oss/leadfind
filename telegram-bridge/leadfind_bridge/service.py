@@ -17,6 +17,7 @@ from .core import BridgeCore
 from .first_draft import FirstDrafts
 from .gateway import TelegramGateway
 from .login import WebLogin
+from .monitor import Monitor
 from .models import AccountInfo, iso, utcnow
 from .phone_lookup import PhoneLookup
 from .storage import Store
@@ -79,6 +80,7 @@ class BridgeService:
         self.first_drafts = FirstDrafts(store, self.lookup, settings, ai, lambda: self.core)
         self.lookup.first_drafts = self.first_drafts
         self.login = WebLogin(self)
+        self.monitor = Monitor(store, self.core)
         self._auth_obj: Optional[asyncio.Event] = None
 
     @property
@@ -153,6 +155,7 @@ class BridgeService:
         self._task = asyncio.ensure_future(self._run())
         self._aux.append(asyncio.ensure_future(self._maintenance()))
         self._aux.append(asyncio.ensure_future(self.lookup.run()))
+        self._aux.append(asyncio.ensure_future(self.monitor.run()))
 
     async def stop(self) -> None:
         self._stop.set()
@@ -208,6 +211,7 @@ class BridgeService:
                 self.gateway.set_handlers(self.core.handle_message, self.core.handle_draft_update)
             gw = self.gateway
             self.core.gateway = gw
+            gw.on_monitor_message = self.monitor.handle_message
             self._session_invalid = None
             self._set("connecting" if first else "reconnecting")
             first = False
@@ -226,6 +230,7 @@ class BridgeService:
                 self._set("connected")
                 backoff = 1.0
                 await self.core.on_connected(self.account)
+                await self.monitor.on_connected()
                 self.lookup.wake()  # очередь проверки телефонов продолжается после (пере)подключения
                 self.first_drafts.resume(self.account.id)
                 health = asyncio.ensure_future(self._health(gw))

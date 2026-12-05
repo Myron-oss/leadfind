@@ -3,9 +3,9 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { ZodError } from "zod";
-import { getDb, openDb, run, setDb } from "../src/lib/db";
+import { getDb, one, openDb, run, setDb } from "../src/lib/db";
 import { addDecision, createRun, getRun, patchLead } from "../src/lib/queries";
-import { upsertBusiness } from "../src/lib/repo";
+import { findExcludedBusiness, isExcludedMark, upsertBusiness } from "../src/lib/repo";
 import { getSettings, saveSettings } from "../src/lib/settings";
 import { DEFAULT_SETTINGS, type Candidate, type WebsiteEvidence } from "../src/lib/types";
 import { cardFields, pickMenu } from "../src/lib/card-fields";
@@ -192,6 +192,24 @@ describe("клиенты", () => {
     expect(listClients({ status: "deal" }).items.map((c) => c.id)).toEqual([ids[2]]);
     expect(listClients({ q: "клієнт 2" }).items.map((c) => c.id)).toEqual([ids[1]]);
     expect(() => listClients({ status: "confirmed" })).toThrow(expect.objectContaining({ status: 400 }));
+  });
+});
+
+describe("удаление клиента с защитой от повторного отбора", () => {
+  it("убирает клиента через API, сохраняя его базовые данные и ключи исключения", async () => {
+    const { id } = item();
+    patchLead(id, { leadStatus: "contacted", note: "Заметка клиента" });
+    expect(listClients({}).total).toBe(1);
+    const { POST } = await import("../src/app/api/businesses/[id]/exclude/route");
+    const response = await POST(new Request(`http://127.0.0.1:3000/api/businesses/${id}/exclude`, { method: "POST" }), { params: Promise.resolve({ id: String(id) }) });
+    expect(response.status).toBe(200);
+    expect(listClients({})).toMatchObject({ items: [], total: 0, counts: { contacted: 0 } });
+    expect(one("SELECT id FROM businesses WHERE id=?", id)).toBeUndefined();
+    const mark = one<{ name: string; category: string; city: string; details: string }>("SELECT name,category,city,details FROM excluded_businesses WHERE source_id=?", candidate.sourceId)!;
+    expect(mark).toMatchObject({ name: candidate.name, category: candidate.category, city: candidate.city });
+    expect(JSON.parse(mark.details)).toMatchObject({ phone: candidate.phone, address: candidate.address });
+    expect(isExcludedMark("real", candidate.source, candidate.sourceId)).toBe(true);
+    expect(findExcludedBusiness("real", { ...candidate, sourceId: "changed-after-deletion" })).toBeDefined();
   });
 });
 

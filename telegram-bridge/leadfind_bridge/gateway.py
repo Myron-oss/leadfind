@@ -3,8 +3,8 @@
 Мост работает в режиме «только черновики». В этом модуле НЕТ операций отправки:
 ни send_message/send_file/forward, ни Draft.send, ни отметок «прочитано» и
 «печатает». Все «сырые» запросы проходят через _call(), который пропускает
-только явный allowlist: чтение диалога с черновиком, сохранение черновика и
-поиск пользователя по номеру (contacts.resolvePhone). contacts.importContacts
+только явный allowlist: чтение диалога с черновиком, сохранение черновика,
+поиск пользователя по номеру, resolveUsername и чтение истории источников. contacts.importContacts
 не используется: он изменяет адресную книгу пользователя.
 
 Важно: MTProto-сессия имеет полный доступ к аккаунту. Ограничение «только
@@ -34,10 +34,20 @@ class TelegramGateway(abc.ABC):
 
     on_message: Optional[MessageHandler] = None
     on_draft: Optional[DraftHandler] = None
+    on_monitor_message: Optional[Callable[..., Awaitable[None]]] = None
+    monitor_chat_ids: set = set()
 
     def set_handlers(self, on_message: MessageHandler, on_draft: Optional[DraftHandler] = None) -> None:
         self.on_message = on_message
         self.on_draft = on_draft
+
+    async def resolve_monitor_source(self, username: str) -> Dict[str, Any]:
+        """Read-only resolve публичного канала/супергруппы. Интервал обеспечивает Monitor."""
+        raise NotImplementedError
+
+    async def fetch_monitor_history(self, source: Dict[str, Any], *, offset_id: int = 0, limit: int = 100) -> List[Dict[str, Any]]:
+        """Одна страница истории без вступления и отметки прочтения."""
+        raise NotImplementedError
 
     @abc.abstractmethod
     async def connect(self) -> None: ...
@@ -106,6 +116,9 @@ class TelethonGateway(TelegramGateway):
             functions.messages.GetPeerDialogsRequest,
             functions.messages.SaveDraftRequest,
             functions.contacts.ResolvePhoneRequest,
+            functions.contacts.ResolveUsernameRequest,
+            functions.messages.GetHistoryRequest,
+            functions.channels.GetFullChannelRequest,
         )
         self.client = TelegramClient(
             session_path,
@@ -125,6 +138,8 @@ class TelethonGateway(TelegramGateway):
         self._me_id: Optional[int] = None
         self.client.add_event_handler(self._handle_new, events.NewMessage(func=lambda e: e.is_private))
         self.client.add_event_handler(self._handle_edit, events.MessageEdited(func=lambda e: e.is_private))
+        self.client.add_event_handler(self._handle_monitor, events.NewMessage(func=lambda e: not e.is_private))
+        self.client.add_event_handler(self._handle_monitor, events.MessageEdited(func=lambda e: not e.is_private))
         self.client.add_event_handler(self._handle_raw, events.Raw(types.UpdateDraftMessage))
 
     # ── allowlist «сырых» запросов ──────────────────────────────────────────
@@ -171,6 +186,66 @@ class TelethonGateway(TelegramGateway):
 
     async def _handle_edit(self, event) -> None:  # type: ignore[no-untyped-def]
         await self._dispatch(event.message, True)
+
+    def _monitor_convert(self, msg, users=None):  # type: ignore[no-untyped-def]
+        from telethon import utils
+
+        if not isinstance(getattr(msg, "peer_id", None), self._types.PeerChannel):
+            return None
+        # Только настоящий отправитель-пользователь. Подпись и пересланный автор не являются контактом.
+        sender = getattr(msg, "sender", None)
+        from_peer = getattr(msg, "from_id", None)
+        if users and isinstance(from_peer, self._types.PeerUser):
+            sender = next((u for u in users if u.id == from_peer.user_id), sender)
+        user_sender = isinstance(from_peer, self._types.PeerUser) and not bool(getattr(msg, 'post', False))
+        author = sender.username if user_sender and isinstance(sender, self._types.User) else None
+        author_id = str(from_peer.user_id) if user_sender else None
+        author_name = utils.get_display_name(sender) if author_id and isinstance(sender, self._types.User) else None
+        return {"chatId": utils.get_peer_id(msg.peer_id), "messageId": int(msg.id), "text": getattr(msg, 'message', '') or "",
+                "date": msg.date, "editDate": getattr(msg, "edit_date", None), "authorUsername": author,
+                "authorId": author_id, "authorName": author_name}
+
+    async def _handle_monitor(self, event) -> None:  # type: ignore[no-untyped-def]
+        if event.chat_id not in self.monitor_chat_ids or self.on_monitor_message is None:
+            return
+        try:
+            msg = self._monitor_convert(event.message)
+            if msg is not None:
+                await self.on_monitor_message(msg, bool(msg['editDate']))
+        except Exception:
+            log.exception("ошибка монитора Telegram (без текста сообщения)")
+
+    async def resolve_monitor_source(self, username):  # type: ignore[no-untyped-def]
+        from telethon import utils
+
+        res = await self._call(self._functions.contacts.ResolveUsernameRequest(username=username), flood_sleep_threshold=0)
+        peer = getattr(res, "peer", None)
+        if not isinstance(peer, self._types.PeerChannel):
+            raise ValueError("not_a_channel_or_supergroup")
+        channel = next((c for c in res.chats if c.id == peer.channel_id), None)
+        if not isinstance(channel, self._types.Channel) or channel.access_hash is None or channel.min:
+            raise ValueError("channel_unavailable")
+        count = getattr(channel, 'participants_count', None)
+        if count is None:
+            from telethon import errors
+            try:
+                full = await self._call(self._functions.channels.GetFullChannelRequest(
+                    channel=self._types.InputChannel(channel.id, channel.access_hash)), flood_sleep_threshold=0)
+                count = getattr(full.full_chat, 'participants_count', None)
+            except (errors.ChatAdminRequiredError, errors.ChannelPrivateError):
+                pass  # Неизвестный размер — это не ноль участников. История проверяется отдельно.
+        return {"chatId": utils.get_peer_id(peer), "accessHash": channel.access_hash, "title": channel.title,
+                "participantsCount": count,
+                "mode": "public_not_member" if channel.left else "member"}
+
+    async def fetch_monitor_history(self, source, *, offset_id=0, limit=100):  # type: ignore[no-untyped-def]
+        # InputPeerChannel исключает неявный resolveUsername внутри convenience API.
+        channel_id = -int(source['chat_id']) - 1000000000000
+        peer = self._types.InputPeerChannel(channel_id, int(source['access_hash']))
+        res = await self._call(self._functions.messages.GetHistoryRequest(
+            peer=peer, offset_id=offset_id, offset_date=None, add_offset=0,
+            limit=limit, max_id=0, min_id=0, hash=0), flood_sleep_threshold=0)
+        return [m for m in (self._monitor_convert(x, getattr(res, 'users', [])) for x in res.messages if isinstance(x, (self._types.Message, self._types.MessageService))) if m]
 
     async def _handle_raw(self, update) -> None:  # type: ignore[no-untyped-def]
         try:

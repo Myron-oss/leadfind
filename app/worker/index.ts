@@ -10,6 +10,8 @@ import { compactExcluded, purgeExpiredGoogleContent } from "../src/lib/repo";
 import { automaticBackup, maintainDatabase } from "../src/lib/db-maintenance";
 import { repairDirectoryDecisions } from "../src/lib/repair-directory-decisions";
 import { acquireWorkerLease, heartbeatWorkerLease, releaseWorkerLease } from "../src/lib/worker-lease";
+import { startTgMonitor } from "../src/lib/tg-leads/worker";
+import { discoverOnce, recoverDiscovery } from "../src/lib/tg-leads/discovery";
 
 // Worker LEADFIND: выполняет задания из очереди в SQLite отдельно от HTTP-запросов.
 // Запуск: npm run worker (или вместе с интерфейсом: npm run dev).
@@ -53,12 +55,15 @@ async function main() {
     catch (e) { console.error(`[worker] ${(e as Error).message}`); markInterruptedRuns("Worker утратил владение базой", workerId); void getSession().close(); }
   }, 2000);
   const purgeTimer = setInterval(() => purgeExpiredGoogleContent(), 3600_000);
+  recoverDiscovery();
+  const stopTgMonitor = startTgMonitor(() => ownsLease && !stopping);
   console.log(`[worker] ${workerId} запущен, база: ${db ? "ok" : "?"}`);
 
   let lastMaintenance = 0;
   while (!stopping) {
     const id = claimNextRun(workerId);
     if (id == null) {
+      await discoverOnce(() => stopping || !ownsLease || !!db.prepare("SELECT 1 FROM runs WHERE status IN ('queued','running','stopping','waiting_user') LIMIT 1").get());
       if (Date.now() - lastMaintenance >= 60_000) {
         lastMaintenance = Date.now();
         try {
@@ -85,6 +90,7 @@ async function main() {
   }
   clearInterval(hb);
   clearInterval(purgeTimer);
+  stopTgMonitor();
   releaseWorkerLease(workerId);
   ownsLease = false;
 }

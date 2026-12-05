@@ -23,7 +23,7 @@ from leadfind_bridge.models import DraftSnapshot, PeerRef, TgMessage
 from leadfind_bridge.phone_lookup import LeadError, PhoneLookup
 from leadfind_bridge.phones import normalize_phone
 from leadfind_bridge.service import BridgeService
-from leadfind_bridge.storage import SCHEMA, Store
+from leadfind_bridge.storage import MIGRATIONS, SCHEMA, Store
 
 from .fakes import FakeAi, FakeGateway, msg, settings
 from .test_api_and_safety import AUTH, BASE, PKG, TOKEN
@@ -715,9 +715,9 @@ def test_migration_from_v1_keeps_existing_data(tmp_path):
     db.commit()
     db.close()
     store = Store(path)
-    assert store.schema_version == 2
+    assert store.schema_version == max(MIGRATIONS)
     assert store.dialog_by_business(1000, 7)["peer_id"] == 501
     tables = {r["name"] for r in store._all("SELECT name FROM sqlite_master WHERE type = 'table'")}
     assert {"phone_checks", "lead_phones", "lead_bindings", "lead_binding_history", "first_drafts"} <= tables
     store.close()
-    assert Store(path).schema_version == 2  # повторное открытие ничего не ломает
+    assert Store(path).schema_version == max(MIGRATIONS)  # повторное открытие ничего не ломает
