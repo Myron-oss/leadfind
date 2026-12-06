@@ -14,7 +14,8 @@ if (Test-Port 3101) {
 } else {
     Write-Host 'Запускаю Telegram-мост…'
     Start-Process powershell -WorkingDirectory (Join-Path $Root 'telegram-bridge') -ArgumentList @(
-        '-NoExit', '-ExecutionPolicy', 'Bypass', '-File', (Join-Path $Root 'telegram-bridge\bin\bridge.ps1'), 'start'
+        # Start-Process не берёт аргументы в кавычки сам, а в пути есть пробел.
+        '-NoExit', '-ExecutionPolicy', 'Bypass', '-File', ('"' + (Join-Path $Root 'telegram-bridge\bin\bridge.ps1') + '"'), 'start'
     )
 }
 
