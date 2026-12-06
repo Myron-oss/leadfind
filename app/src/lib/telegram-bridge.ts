@@ -12,7 +12,8 @@ import { one } from "./db";
 
 const DEFAULT_URL = "http://127.0.0.1:3101";
 const LOOPBACK = new Set(["127.0.0.1", "localhost", "[::1]"]);
-const START_HINT = "Запустите мост: telegram-bridge/bin/bridge start (см. telegram-bridge/README.md)";
+const START_HINT = "Запустите мост: telegram-bridge/bin/bridge start (Windows: telegram-bridge\\bin\\bridge.ps1 start)";
+const TIMEOUT_HINT = "Мост работает, но Telegram отвечает медленно. Обновите страницу — шаг мог уже выполниться";
 
 export function bridgeBaseUrl(env: NodeJS.ProcessEnv = process.env): string {
   const raw = env.LEADFIND_BRIDGE_URL?.trim() || DEFAULT_URL;
@@ -91,7 +92,11 @@ export async function bridgeRequest<T>(method: string, pathname: string, body?: 
       redirect: "error",
       signal: AbortSignal.timeout(timeoutMs),
     });
-  } catch {
+  } catch (err) {
+    // Таймаут — мост работает, но Telegram отвечает долго; запрос мог уже выполниться.
+    if (err instanceof Error && err.name === "TimeoutError") {
+      throw new HttpError(504, "Telegram-мост не ответил вовремя", TIMEOUT_HINT);
+    }
     throw new HttpError(503, "Telegram-мост не запущен", START_HINT);
   }
   const data = (await res.json().catch(() => null)) as { error?: { code?: string; message?: string } } | null;
@@ -277,11 +282,11 @@ export async function telegramLogin(input: unknown) {
   type Out = { login: BridgeLogin; connection: BridgeConnection };
   switch (data.step) {
     case "start":
-      return bridgeRequest<Out>("POST", "/v1/account/login/start", { phone: data.phone }, 30000);
+      return bridgeRequest<Out>("POST", "/v1/account/login/start", { phone: data.phone }, 60000);
     case "code":
-      return bridgeRequest<Out>("POST", "/v1/account/login/code", { code: data.code }, 30000);
+      return bridgeRequest<Out>("POST", "/v1/account/login/code", { code: data.code }, 60000);
     case "password":
-      return bridgeRequest<Out>("POST", "/v1/account/login/password", { password: data.password }, 30000);
+      return bridgeRequest<Out>("POST", "/v1/account/login/password", { password: data.password }, 60000);
     default:
       return bridgeRequest<Out>("POST", "/v1/account/login/cancel", {}, 10000);
   }

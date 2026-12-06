@@ -57,6 +57,17 @@ describe("серверный адаптер Telegram-моста", () => {
     await expect(bridgeRequest("GET", "/v1/status")).rejects.toMatchObject({ status: 503, message: "Telegram-мост не запущен" });
   });
 
+  it("медленный ответ моста — таймаут, а не «мост не запущен»", async () => {
+    vi.stubEnv("LEADFIND_BRIDGE_TOKEN", TOKEN);
+    vi.stubGlobal("fetch", async () => {
+      throw new DOMException("The operation timed out.", "TimeoutError");
+    });
+    await expect(bridgeRequest("POST", "/v1/account/login/code", { code: "1" })).rejects.toMatchObject({
+      status: 504,
+      message: "Telegram-мост не ответил вовремя",
+    });
+  });
+
   it("токен и адаптер не попадают в клиентский код", () => {
     const files = walk(path.join(root, "src")).filter((f) => /\.(ts|tsx)$/.test(f));
     for (const f of files) {
