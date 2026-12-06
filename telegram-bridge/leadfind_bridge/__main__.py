@@ -11,7 +11,6 @@ from __future__ import annotations
 
 import argparse
 import asyncio
-import fcntl
 import getpass
 import json
 import os
@@ -32,12 +31,63 @@ def acquire_lock(settings: Settings) -> IO[str]:
     """Один процесс на сессию Telegram: мост и вход не работают одновременно."""
     fh = open(settings.lock_path, "a+", encoding="utf-8")
     try:
-        fcntl.flock(fh.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
-    except BlockingIOError as exc:
+        _lock_file(fh)
+    except OSError as exc:
         fh.close()
         raise AlreadyRunning() from exc
     os.chmod(settings.lock_path, 0o600)
     return fh
+
+
+def _lock_file(fh: IO[str]) -> None:
+    """Неблокирующая эксклюзивная блокировка; OSError — файл уже занят.
+
+    Снимается автоматически при закрытии файла или завершении процесса.
+    """
+    if sys.platform == "win32":
+        import msvcrt
+
+        fh.seek(0)
+        msvcrt.locking(fh.fileno(), msvcrt.LK_NBLCK, 1)
+    else:
+        import fcntl
+
+        fcntl.flock(fh.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+
+
+def _pid_alive(pid: int) -> bool:
+    """Жив ли процесс. На Windows без os.kill: там он завершает процесс."""
+    if pid <= 0:
+        return False
+    if sys.platform == "win32":
+        import ctypes
+        from ctypes import wintypes
+
+        PROCESS_QUERY_LIMITED_INFORMATION = 0x1000
+        STILL_ACTIVE = 259
+        kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        kernel32.OpenProcess.restype = wintypes.HANDLE
+        kernel32.OpenProcess.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]
+        kernel32.GetExitCodeProcess.argtypes = [wintypes.HANDLE, ctypes.POINTER(wintypes.DWORD)]
+        kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
+        handle = kernel32.OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, False, pid)
+        if not handle:
+            # ERROR_ACCESS_DENIED: процесс есть, но чужой.
+            return ctypes.get_last_error() == 5
+        try:
+            code = wintypes.DWORD()
+            if not kernel32.GetExitCodeProcess(handle, ctypes.byref(code)):
+                return False
+            return code.value == STILL_ACTIVE
+        finally:
+            kernel32.CloseHandle(handle)
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+    return True
 
 
 def _secrets(settings: Settings):  # type: ignore[no-untyped-def]
@@ -77,12 +127,19 @@ def cmd_serve(settings: Settings) -> int:
         except FileNotFoundError:
             pass
 
-    app = create_app(service, settings.api_token, on_shutdown=cleanup)
+    server: Optional["uvicorn.Server"] = None
+
+    def request_shutdown() -> None:
+        if server is not None:
+            server.should_exit = True
+
+    app = create_app(service, settings.api_token, on_shutdown=cleanup, request_shutdown=request_shutdown)
     config = uvicorn.Config(
         app, host=settings.host, port=settings.port, log_level="warning", access_log=False, lifespan="on", server_header=False, date_header=False
     )
+    server = uvicorn.Server(config)
     try:
-        uvicorn.Server(config).run()
+        server.run()
     finally:
         lock.close()
     return 0
@@ -142,11 +199,16 @@ def _running_pid(settings: Settings) -> Optional[int]:
         pid = int(settings.pid_path.read_text().strip())
     except (FileNotFoundError, ValueError):
         return None
+    return pid if _pid_alive(pid) else None
+
+
+def _request_shutdown(settings: Settings) -> bool:
+    """Мягкая остановка через внутренний API (работает на всех ОС)."""
     try:
-        os.kill(pid, 0)
-    except ProcessLookupError:
-        return None
-    return pid
+        res = _api(settings, "POST", "/v1/bridge/shutdown")
+    except Exception:  # noqa: BLE001 — мост не отвечает
+        return False
+    return res.status_code == 202
 
 
 def cmd_stop(settings: Settings) -> int:
@@ -154,7 +216,11 @@ def cmd_stop(settings: Settings) -> int:
     if pid is None:
         print("Мост не запущен.")
         return 0
-    os.kill(pid, signal.SIGTERM)
+    if not _request_shutdown(settings):
+        if sys.platform == "win32":
+            print(f"Мост не ответил на запрос остановки. Завершите процесс вручную: taskkill /PID {pid}", file=sys.stderr)
+            return 1
+        os.kill(pid, signal.SIGTERM)
     for _ in range(150):
         time.sleep(0.1)
         if _running_pid(settings) is None:

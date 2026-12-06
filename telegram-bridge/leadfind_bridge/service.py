@@ -337,6 +337,14 @@ class BridgeService:
                 revoked = bool(await asyncio.wait_for(gw.log_out(), timeout=20))
             except Exception as exc:  # noqa: BLE001
                 log.warning("не удалось отозвать сессию через Telegram (%s)", type(exc).__name__)
+        # Дождаться выхода цикла подключения: иначе следующий вход с сайта может
+        # застать его «ещё живым» и не перезапустить (гонка видна на Windows).
+        task = self._task
+        if task is not None and not task.done():
+            try:
+                await asyncio.wait_for(asyncio.shield(task), timeout=5)
+            except Exception:  # noqa: BLE001 — таймаут или ошибка цикла не мешают выходу
+                pass
         # Файл сессии удаляем в любом случае: локально мост больше не сможет войти.
         for suffix in (".session", ".session-journal"):
             p = self.settings.session_path.with_name(self.settings.session_path.name + suffix)

@@ -34,3 +34,5 @@ __pycache__/
 
 # Архив передачи проекта (дублирует исходники)
 _handoff/
+
+telegram-bridge/.venv-mac/

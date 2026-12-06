@@ -207,7 +207,14 @@ def telegram_error(exc: Exception) -> ApiError:
 # ── приложение ─────────────────────────────────────────────────────────────
 
 
-def create_app(service: BridgeService, token: str, *, manage_lifecycle: bool = True, on_shutdown: Optional[Callable[[], None]] = None) -> FastAPI:
+def create_app(
+    service: BridgeService,
+    token: str,
+    *,
+    manage_lifecycle: bool = True,
+    on_shutdown: Optional[Callable[[], None]] = None,
+    request_shutdown: Optional[Callable[[], None]] = None,
+) -> FastAPI:
     if len(token) < 32:
         raise ValueError("token too short")
     expected = f"Bearer {token}".encode("utf-8")
@@ -578,5 +585,13 @@ def create_app(service: BridgeService, token: str, *, manage_lifecycle: bool = T
             raise ApiError(400, "confirm_required", "Подтвердите отключение: confirm = \"LOG_OUT\"")
         result = await service.log_out(purge=body.purge)
         return {"ok": True, **result, "connection": service.snapshot()}
+
+    @app.post("/v1/bridge/shutdown", status_code=202)
+    async def shutdown() -> Dict[str, Any]:
+        # Мягкая остановка для `stop`: на Windows SIGTERM завершает процесс жёстко.
+        if request_shutdown is None:
+            raise ApiError(501, "shutdown_unavailable", "Остановка через API недоступна")
+        request_shutdown()
+        return {"ok": True}
 
     return app
