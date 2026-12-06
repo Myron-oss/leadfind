@@ -1,5 +1,14 @@
 # HANDOFF — LEADFIND (перенос macOS → Windows)
 
+> **Обновление 2026-12-06 (Windows):** перенос выполнен. Проект работает в `C:\Users\DESKTOP\Desktop\парсер апка`.
+> Блокеры моста из раздела 4 закрыты (lock через msvcrt, PID через OpenProcess, `stop` через `POST /v1/bridge/shutdown`,
+> `telegram-bridge\bin\bridge.ps1`). Тесты: vitest 648/648, pytest 132/132, typecheck/lint/build чистые.
+> Telegram подключён с сайта, сбор заявок идёт (IPv4, `TG_USE_IPV6=false`).
+> Запуск одной командой: `start-leadfind.cmd` в корне (ярлык LEADFIND на рабочем столе) — мост и приложение в отдельных окнах.
+> Git: `C:\Program Files\Git\cmd\git.exe` (может не быть в PATH), remote по HTTPS.
+> Нюанс: файлы, скопированные с Mac, иногда нельзя перезаписать (EPERM), но можно удалить и создать заново.
+> Изменения моста на Mac-логике не перепроверены.
+
 Состояние на 2026-12-06. Читать первым в новой сессии. Подробности — в `app/README.md` и `telegram-bridge/README.md` (они актуальны); `docs/TELEGRAM_LEADS_PLAN.md` устарел.
 
 ---
