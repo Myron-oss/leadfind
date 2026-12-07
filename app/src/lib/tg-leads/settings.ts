@@ -1,6 +1,9 @@
 import { z } from "zod";
 
-const terms = z.array(z.string().trim().min(1).max(120)).max(30);
+// Лимит с запасом: одних ключевых слов по умолчанию 30, плюс «Минус-слова» из карточек.
+export const TERMS_LIMIT = 200;
+const terms = z.array(z.string().trim().min(1).max(120, "Слово или фраза — не длиннее 120 символов"))
+  .max(TERMS_LIMIT, `В списке не больше ${TERMS_LIMIT} строк`);
 // Старые сохранённые формы могут присылать удалённые поля: они больше не участвуют в настройках.
 function withoutRetiredPercentages(input: unknown): unknown {
   if(!input || typeof input!=='object' || Array.isArray(input)) return input;

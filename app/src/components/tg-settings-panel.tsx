@@ -4,7 +4,7 @@ import { createPortal } from "react-dom";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { X } from "lucide-react";
 import { api } from "@/lib/client";
-import { tgSettingsSchema, type TgSettings } from "@/lib/tg-leads/settings";
+import { TERMS_LIMIT, tgSettingsSchema, type TgSettings } from "@/lib/tg-leads/settings";
 import { useModalBehavior } from "./ui/dialog";
 import { usePanelDocked } from "./search-panel";
 import { ErrorBox } from "./ui";
@@ -60,7 +60,7 @@ export function TgSettingsPanel({open,settings,excludedUsers,onClose,onSaved}:{o
         <div className="mt-4 space-y-4">{(Object.entries(sourceNumeric) as [keyof typeof sourceNumeric,readonly[string,number,number]][]).map(([key,[label,min,max]])=><label key={key} className="flex items-center justify-between gap-3 text-sm">{label}<input className="input w-24 shrink-0" type="number" required min={min} max={max} step={1} value={Number.isNaN(form[key])?'':form[key]} onChange={e=>setForm({...form,[key]:e.target.valueAsNumber})}/></label>)}</div>
         <p className="mt-4 text-xs text-subtle">Минимум участников 0 отключает проверку размера. Причины отказа сохраняются: слабый источник не возвращается из поиска. Ручной выбор можно вернуть на автоотбор в списке источников.</p>
       </details>
-      {(Object.keys(labels) as (keyof typeof labels)[]).map(key=><label key={key} className="block text-sm">{labels[key]}<textarea className="input mt-2 min-h-20 w-full" placeholder="По одному на строку" value={terms[key]} onChange={e=>setTerms({...terms,[key]:e.target.value})}/></label>)}
+      {(Object.keys(labels) as (keyof typeof labels)[]).map(key=>{const count=new Set(terms[key].split(/\n|,/).map(s=>s.trim()).filter(Boolean)).size;return <label key={key} className="block text-sm"><span className="flex justify-between gap-3">{labels[key]}<span className={count>TERMS_LIMIT?'text-red-300':'text-subtle'}>{count} / {TERMS_LIMIT}</span></span><textarea className="input mt-2 min-h-20 w-full" placeholder="По одному на строку" value={terms[key]} onChange={e=>setTerms({...terms,[key]:e.target.value})}/></label>;})}
       <fieldset><legend className="mb-2 text-sm">Языки поиска</legend><div className="flex flex-wrap gap-4">{(['ru','uk','en'] as const).map(lang=><label className="flex items-center gap-2 text-sm" key={lang}><input type="checkbox" checked={form.languages.includes(lang)} onChange={e=>setForm({...form,languages:e.target.checked?[...form.languages,lang]:form.languages.filter(l=>l!==lang)})}/>{{ru:'Русский',uk:'Українська',en:'English'}[lang]}</label>)}</div></fieldset>
       {(Object.entries(numeric) as [keyof typeof numeric,readonly[string,number,number]][]).map(([key,[label,min,max]])=><label key={key} className="flex items-center justify-between gap-3 text-sm">{label}<input className="input w-24" type="number" required min={min} max={max} value={Number.isNaN(form[key])?'':form[key]} onChange={e=>setForm({...form,[key]:e.target.valueAsNumber})}/></label>)}
       <p className="text-xs text-muted">Сохранённые заявки и «В работе» остаются при автоматической очистке. «Новые» становятся устаревшими по дате публикации, правка сообщения срок не продлевает.</p>
