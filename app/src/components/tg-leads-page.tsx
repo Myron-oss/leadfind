@@ -18,6 +18,10 @@ type Data={settings:TgSettings;sources:TgSource[];leads:TgLead[];monitor:(Monito
 const sourceStates={candidate:'Кандидат',enabled:'Включён',paused:'Приостановлен',excluded:'Исключён'};
 const modeLabels:Record<string,string>={pending:'Ожидает проверки',member:'Участник · события',public_not_member:'Публичный · опрос',unavailable:'Источник недоступен'};
 const reasons:Record<string,string>={public_limit:'Лимит 10 публичных источников без вступления',ChannelPrivateError:'Нет доступа: аккаунт не вступил в канал',UsernameInvalidError:'Некорректный username',UsernameNotOccupiedError:'Username не занят',ValueError:'Это не доступный канал или супергруппа'};
+// Вкладки источников: из каких идёт сбор, какие найдены новым отбором и ждут решения, какие выключены.
+type SourceTab='enabled'|'candidate'|'off';
+const sourceTabOf=(s:TgSource):SourceTab=>s.state==='enabled'?'enabled':s.state==='candidate'?'candidate':'off';
+const sourceTabEmpty:Record<SourceTab,string>={enabled:'Включённых источников нет. Включите источник во вкладке «Отобранные» или добавьте вручную.',candidate:'Новых отобранных источников нет. Нажмите «Найти источники», чтобы запустить отбор.',off:'Приостановленных и исключённых источников нет.'};
 const selectionLabels:Record<string,string>={pending:'Ожидает автоотбора',observing:'На наблюдении',approved:'Прошёл автоотбор',rejected:'Отключён автоотбором',blocked:'Проверка недоступна',manual:'Ручной выбор'};
 function qualityText(source:TgSource) {
   if(!source.quality_metrics) return null;
@@ -33,7 +37,7 @@ export function TgLeadsPage() {
   const [filter,setFilter]=useState('new'),[kind,setKind]=useState('order'),[query,setQuery]=useState('');
   const [cursors,setCursors]=useState<number[]>([]),[version,setVersion]=useState(0);
   const [sourcesOpen,setSourcesOpen]=useState(false),[settingsOpen,setSettingsOpen]=useState(false),[selected,setSelected]=useState<TgLead|null>(null);
-  const [busy,setBusy]=useState(false),[username,setUsername]=useState(''),[sourceFilter,setSourceFilter]=useState('active');
+  const [busy,setBusy]=useState(false),[username,setUsername]=useState(''),[sourceTab,setSourceTab]=useState<SourceTab>('enabled');
   const changed=useCallback(()=>setVersion(v=>v+1),[]);
   const before=cursors.at(-1);
   useEffect(()=>{
@@ -84,10 +88,10 @@ export function TgLeadsPage() {
         <div className="min-h-0 overflow-y-auto overscroll-contain" role="region" aria-label="Список и поиск источников" tabIndex={0}>
         {error?<ErrorBox className="mt-4" message={error}/>:null}
         <form className="my-5 flex gap-2" onSubmit={async e=>{e.preventDefault();if(await mutate('/api/tg-leads/sources','POST',{username}))setUsername('');}}><label className="min-w-0 flex-1"><span className="sr-only">Username источника</span><input className="input w-full" placeholder="@channel или https://t.me/channel" required maxLength={200} value={username} onChange={e=>setUsername(e.target.value)}/></label><button className="btn btn-primary" disabled={busy}><Plus size={16} aria-hidden/> Добавить</button></form>
-        <div className="flex flex-wrap items-center justify-between gap-3"><button className="btn btn-ghost" disabled={busy} onClick={()=>void mutate('/api/tg-leads/discovery')}>{data.discovery?.status==='waiting_user'?'Продолжить поиск':'Найти источники'}</button><span className="text-sm text-muted">Запросов сегодня: {data.searchUsed} / {data.settings.dailySearchLimit} · База: {data.sources.filter(s=>s.state!=='excluded').length} / {data.settings.targetSources}</span></div>
+        <div className="flex flex-wrap items-center justify-between gap-3"><button className="btn btn-ghost" disabled={busy} onClick={()=>{setSourceTab('candidate');void mutate('/api/tg-leads/discovery');}}>{data.discovery?.status==='waiting_user'?'Продолжить поиск':'Найти источники'}</button><span className="text-sm text-muted">Запросов сегодня: {data.searchUsed} / {data.settings.dailySearchLimit} · База: {data.sources.filter(s=>s.state!=='excluded').length} / {data.settings.targetSources}</span></div>
         {data.discovery?<p className="mt-3 text-sm text-muted" role="status">{data.discovery.status==='waiting_user'?data.discovery.error:data.discovery.status==='completed'?`Последний поиск: найдено ${data.discovery.found}`:data.discovery.error??'Поиск выполняется'}{data.discovery.query?` · ${data.discovery.query}`:''}</p>:null}
-        <label className="my-4 flex items-center gap-2 text-sm"><input type="checkbox" checked={sourceFilter==='all'} onChange={e=>setSourceFilter(e.target.checked?'all':'active')}/>Показать исключённые</label>
-        <div className="space-y-3">{data.sources.filter(s=>sourceFilter==='all'||s.state!=='excluded').map(s=><article key={s.id} className="card-matte min-w-0 p-4">
+        <div className="my-4 max-w-full overflow-x-auto"><Segmented label="Вид источников" value={sourceTab} onChange={v=>setSourceTab(v as SourceTab)} options={[{value:'enabled',label:`Включённые ${data.sources.filter(s=>sourceTabOf(s)==='enabled').length}`},{value:'candidate',label:`Отобранные ${data.sources.filter(s=>sourceTabOf(s)==='candidate').length}`},{value:'off',label:`Не включённые ${data.sources.filter(s=>sourceTabOf(s)==='off').length}`}]}/></div>
+        <div className="space-y-3">{data.sources.filter(s=>sourceTabOf(s)===sourceTab).map(s=><article key={s.id} className="card-matte min-w-0 p-4">
           <div className="flex flex-wrap justify-between gap-2"><a href={`https://t.me/${s.username}`} target="_blank" rel="noopener noreferrer nofollow" className="link break-all font-semibold">{s.title||`@${s.username}`} <ExternalLink className="inline" size={13}/></a><span className="text-sm text-muted">{sourceStates[s.state]} · {modeLabels[s.mode]??s.mode}</span></div>
           <p className="mt-1 text-xs text-subtle">@{s.username} · Совпадение с поиском {s.score}/100 · {s.review==='needs_review'?'Нужна проверка':s.review==='orders'?'Есть заказы':'Реклама'}</p>
           <p className="mt-2 text-sm text-muted">{selectionLabels[s.selection_state]??'Ожидает автоотбора'} · Участников: {s.participants_count??'неизвестно'}</p>
@@ -97,7 +101,7 @@ export function TgLeadsPage() {
           {s.reason?<p className="mt-2 text-sm text-muted">{reasons[s.reason]??`Проверка отложена: ${s.reason}`}</p>:null}
           {s.found_query?<p className="mt-2 break-words text-xs text-subtle">Найден: {s.found_query} · {s.engine} {s.found_url?<a className="link" href={s.found_url} target="_blank" rel="noopener noreferrer nofollow">Выдача</a>:null}</p>:null}
           <div className="mt-3 flex flex-wrap items-center gap-2">{(['enabled','paused','excluded'] as const).filter(state=>state!==s.state).map(state=><button key={state} className="btn btn-ghost btn-sm" disabled={busy} onClick={()=>void mutate(`/api/tg-leads/sources/${s.id}`,'PATCH',{state})}>{state==='enabled'?'Включить':state==='paused'?'Приостановить':'Исключить'}</button>)}<button className="btn btn-ghost btn-sm" disabled={busy} onClick={()=>void mutate(`/api/tg-leads/sources/${s.id}/check`)}>Проверить доступ</button>{s.selection_manual||s.selection_state==='rejected'||s.selection_state==='blocked'?<button className="btn btn-ghost btn-sm" disabled={busy} onClick={()=>void mutate(`/api/tg-leads/sources/${s.id}`,'PATCH',{autoSelect:true})}>На автоотбор</button>:null}<label className="sr-only" htmlFor={`review-${s.id}`}>Оценка содержимого @{s.username}</label><select className="input max-w-[180px] text-sm" id={`review-${s.id}`} value={s.review} disabled={busy} onChange={e=>void mutate(`/api/tg-leads/sources/${s.id}`,'PATCH',{review:e.target.value})}><option value="needs_review">Нужна проверка</option><option value="orders">Есть заказы</option><option value="ads">Реклама</option></select></div>
-        </article>)}{!data.sources.length?<p className="p-5 text-sm text-muted">Добавьте источник вручную или запустите поиск.</p>:null}</div>
+        </article>)}{!data.sources.some(s=>sourceTabOf(s)===sourceTab)?<p className="p-5 text-sm text-muted">{sourceTabEmpty[sourceTab]}</p>:null}</div>
         </div>
       </Dialog>
     </>:!error?<p className="mt-8 text-muted" aria-busy="true">Загрузка…</p>:null}
